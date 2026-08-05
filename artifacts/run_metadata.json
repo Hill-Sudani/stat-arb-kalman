@@ -1,0 +1,74 @@
+{
+  "primary_pair": "XLI-VIS",
+  "primary_y": "XLI",
+  "primary_x": "VIS",
+  "number_of_candidate_pairs": 5,
+  "number_of_models": 3,
+  "number_of_trials": 15,
+  "configuration": {
+    "start": "2015-01-01",
+    "end": "2026-01-01",
+    "selection_start": "2015-01-01",
+    "selection_end": "2019-12-31",
+    "train_years": 3,
+    "first_test_year": 2020,
+    "last_test_year": 2025,
+    "entry_z": 2.0,
+    "exit_z": 0.5,
+    "commission_bps": 1.0,
+    "slippage_bps": 2.0,
+    "annualization": 252,
+    "min_train_observations": 500,
+    "min_test_observations": 150,
+    "cointegration_alpha": 0.05,
+    "random_seed": 2027,
+    "permutations": 2000,
+    "kalman_q_grid": [
+      1e-10,
+      1e-09,
+      1e-08,
+      1e-07,
+      1e-06
+    ],
+    "nn_hidden_layer_sizes": [
+      16,
+      8
+    ],
+    "nn_alpha": 0.001,
+    "nn_max_iter": 2000,
+    "data_dir": "data\\raw",
+    "artifact_dir": "artifacts",
+    "pairs": [
+      {
+        "y": "SPY",
+        "x": "IVV",
+        "rationale": "Two highly liquid ETFs tracking the S&P 500.",
+        "name": "SPY-IVV"
+      },
+      {
+        "y": "XLF",
+        "x": "VFH",
+        "rationale": "Two broad US financial-sector ETFs.",
+        "name": "XLF-VFH"
+      },
+      {
+        "y": "XLE",
+        "x": "VDE",
+        "rationale": "Two broad US energy-sector ETFs.",
+        "name": "XLE-VDE"
+      },
+      {
+        "y": "XLK",
+        "x": "VGT",
+        "rationale": "Two broad US information-technology ETFs.",
+        "name": "XLK-VGT"
+      },
+      {
+        "y": "XLI",
+        "x": "VIS",
+        "rationale": "Two broad US industrial-sector ETFs.",
+        "name": "XLI-VIS"
+      }
+    ]
+  }
+}

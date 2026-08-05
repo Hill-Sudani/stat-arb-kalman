@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+data/raw/*.csv
+data/raw/.yfinance-cache/
+
+# Keep compact evidence artifacts and figures versionable. Regenerate the large
+# row-level outputs locally rather than committing several megabytes per run.
+artifacts/all_trial_daily.csv
+artifacts/primary_daily.csv
+artifacts/permutation_null.csv
+artifacts/*_stage_daily.csv
+artifacts/*.log
