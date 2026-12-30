@@ -1,0 +1,15 @@
+{
+  "_comment": "SHA-256 of every artifact whose bytes back a reported number. Regenerate with: .venv\\Scripts\\python.exe scripts\\verify.py --update-manifest",
+  "sha256": {
+    "artifacts/all_trial_daily.csv": "7faa01a5444e3b7294ad92eea844d69147c40f6e1d9f8f9ae969422b86c1a566",
+    "artifacts/cointegration_results.csv": "fe0b6acbf7bb5f7c10a4e4ec3514f2b6b9363d73c421a5f0878f509810a551e4",
+    "artifacts/fold_summary.csv": "3ffe6df16dc63f57cff789ca9f0de852eb90936b9dc46f613e20074d55563ca5",
+    "artifacts/permutation_null.csv": "6b90e84ecce5ded30a41a58d746b641642cb99a297c454f5fc84f4b8dd7f299f",
+    "artifacts/permutation_summary.csv": "e3412ab7186c6419b597e99579b6346df167f0cd019ae9ea8e17650a1baf4517",
+    "artifacts/primary_daily.csv": "438ead3c96f54aeff93ac5f727e15127389735b9ba7b335743f16ea1cf05c7e1",
+    "artifacts/run_metadata.json": "be3ea299972564233297fd96b24f60d1e3865027555295a77462ca4235435c9c",
+    "artifacts/strategy_summary.csv": "58a808c1f8998b5e93af3a060d751e962522fc11a2571a512363916c5d82d339",
+    "data/raw/adjusted_close.csv": "f1ef41256cadc23ea24036eba30fff7193be782046bdcb98029394980fba98f7",
+    "docs/ARCHITECTURE.template.md": "f745af31363dd572ab2bb563ae7c64a1d31e9f6362c9250631a26a11d8f99c7e"
+  }
+}
