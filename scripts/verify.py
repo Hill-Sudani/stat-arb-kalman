@@ -12,16 +12,15 @@ streams — and then re-rendering the document and diffing it.
 
 Checks:
   integrity   Artifacts still hash to the values recorded in the manifest
-  recompute   strategy_summary.csv and fold_summary.csv re-derive from the daily returns
+  recompute   The strategy, fold and signal tables re-derive from trial_returns.csv
   permutation Permutation p-values and percentiles re-derive from the stored null draws
-  document    ARCHITECTURE.md re-renders byte-for-byte from the current artifacts
+  document    ARCHITECTURE.md re-renders from the current artifacts, and the README
+              table is what they say
+  rerun       The whole study, from prices to permutation draws, gives the same
+              artifacts again (about half a minute)
 
-Not verifiable without rerunning the study (integrity-hashed only):
-  permutation_null.csv — 2000 shuffled label draws per model. The *summary*
-  statistics computed from those draws are recomputed below; regenerating the
-  draws themselves means rerunning the robustness stage.
-  data/raw/adjusted_close.csv — the downloaded price history. Everything
-  downstream is pinned to its hash, so a silent data revision fails this script.
+The downloaded Yahoo prices are not committed, so `rerun` needs a machine that has
+data/raw/adjusted_close.csv. Without it the check is reported as SKIP, never as PASS.
 """
 
 from __future__ import annotations
@@ -41,17 +40,24 @@ MANIFEST = ROOT / "scripts" / "metrics_manifest.json"
 ARTIFACTS = ROOT / "artifacts"
 
 HASHED = [
-    "artifacts/all_trial_daily.csv",
     "artifacts/cointegration_results.csv",
     "artifacts/fold_summary.csv",
     "artifacts/permutation_null.csv",
     "artifacts/permutation_summary.csv",
-    "artifacts/primary_daily.csv",
     "artifacts/run_metadata.json",
+    "artifacts/signal_summary.csv",
     "artifacts/strategy_summary.csv",
-    "data/raw/adjusted_close.csv",
+    "artifacts/trial_returns.csv",
     "docs/ARCHITECTURE.template.md",
 ]
+
+# Too large, or not ours to redistribute. Pinned, and checked where present.
+LOCAL_ONLY = [
+    "artifacts/all_trial_daily.csv",
+    "artifacts/primary_daily.csv",
+    "data/raw/adjusted_close.csv",
+]
+SKIPPED: list[str] = []
 
 TOL = 1e-9
 
@@ -63,11 +69,9 @@ def _hdr(title: str) -> None:
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+    """Hash with line endings normalised: every pinned file is text, and Git may
+    check it out with either kind."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def _load_manifest() -> dict:
@@ -84,8 +88,11 @@ def check_integrity() -> bool:
     _hdr("CHECK: artifact integrity (SHA-256)")
     recorded = _load_manifest()["sha256"]
     ok = True
-    for rel in HASHED:
+    for rel in HASHED + LOCAL_ONLY:
         path = ROOT / rel
+        if rel in LOCAL_ONLY and not path.exists():
+            print(f"  [SKIP] {rel} is not in the repository")
+            continue
         if not path.exists():
             print(f"  [MISSING] {rel}")
             ok = False
@@ -144,14 +151,14 @@ def check_recompute() -> bool:
     own metric code, from the persisted daily file, is the check that catches a
     summary table edited after the fact."""
     _hdr("CHECK: recompute summary tables from the daily return streams")
-    from stat_arb_kalman.metrics import summarize_folds, summarize_trials
+    from stat_arb_kalman.metrics import summarize_folds, summarize_signals, summarize_trials
     from stat_arb_kalman.robustness import add_deflated_sharpe
 
     metadata = json.loads((ARTIFACTS / "run_metadata.json").read_text(encoding="utf-8"))
     annualization = int(metadata["configuration"]["annualization"])
 
-    all_daily = pd.read_csv(ARTIFACTS / "all_trial_daily.csv")
-    primary = pd.read_csv(ARTIFACTS / "primary_daily.csv")
+    all_daily = pd.read_csv(ARTIFACTS / "trial_returns.csv")
+    primary = all_daily[all_daily["pair"].eq(metadata["primary_pair"])]
     stored_summary = pd.read_csv(ARTIFACTS / "strategy_summary.csv")
     stored_folds = pd.read_csv(ARTIFACTS / "fold_summary.csv")
 
@@ -180,17 +187,24 @@ def check_recompute() -> bool:
                  "trading_days", "trade_entries"],
     )
 
-    # The primary pair's daily file must be the same stream as its slice of the
-    # all-trial file; the document reads the former and the tables the latter.
-    primary_pair = str(metadata["primary_pair"])
-    slice_of_all = all_daily[all_daily["pair"].eq(primary_pair)]
-    for column in ("gross_return", "net_return", "turnover", "trading_cost"):
-        a = primary.sort_values(["model", "date"])[column].to_numpy(dtype=float)
-        b = slice_of_all.sort_values(["model", "date"])[column].to_numpy(dtype=float)
-        if a.shape != b.shape or float(np.abs(a - b).max()) > TOL:
-            print(f"  [FAIL] primary_daily.csv {column} differs from its slice of all_trial_daily.csv")
-            ok = False
-    print(f"  [ok] primary_daily.csv ({primary_pair}) agrees with all_trial_daily.csv on all return columns")
+    ok &= _compare_frames(
+        "signal_summary.csv", summarize_signals(all_daily),
+        pd.read_csv(ARTIFACTS / "signal_summary.csv"),
+        keys=["pair", "model"],
+        columns=["trade_entries", "days_in_position", "z_score_std", "days_beyond_entry"],
+    )
+
+    # Net return and cost follow from the other columns of the same row.
+    cost_rate = (metadata["configuration"]["commission_bps"] + metadata["configuration"]["slippage_bps"]) / 10_000
+    worst = max(
+        float((all_daily["turnover"] * cost_rate - all_daily["trading_cost"]).abs().max()),
+        float((all_daily["gross_return"] - all_daily["trading_cost"] - all_daily["net_return"]).abs().max()),
+    )
+    if worst > TOL:
+        print(f"  [FAIL] trial_returns.csv: net return is not gross return minus turnover cost ({worst:.1e})")
+        ok = False
+    else:
+        print(f"  [ok] trial_returns.csv: net = gross - turnover x {cost_rate:.4f} on all {len(all_daily):,} rows")
 
     # A trial that never traded must still be counted in the multiple-testing
     # penalty; silently dropping it would inflate every other DSR.
@@ -209,8 +223,8 @@ def check_recompute() -> bool:
 def check_permutation() -> bool:
     """Re-derive each permutation p-value from the stored null draws.
 
-    The 2000 shuffles are not repeated - they are the experiment. What is
-    recomputed is every statistic summarising them, which is where an
+    The shuffles themselves are repeated by the rerun check. What is
+    recomputed here is every statistic summarising them, which is where an
     off-by-one or a one-sided/two-sided slip would hide."""
     _hdr("CHECK: recompute permutation statistics from the stored null draws")
     from stat_arb_kalman.metrics import annualized_sharpe
@@ -221,7 +235,8 @@ def check_permutation() -> bool:
 
     null = pd.read_csv(ARTIFACTS / "permutation_null.csv")
     stored = pd.read_csv(ARTIFACTS / "permutation_summary.csv")
-    primary = pd.read_csv(ARTIFACTS / "primary_daily.csv")
+    primary = pd.read_csv(ARTIFACTS / "trial_returns.csv")
+    primary = primary[primary["pair"].eq(metadata["primary_pair"])]
 
     ok = True
     for _, row in stored.iterrows():
@@ -256,6 +271,32 @@ def check_permutation() -> bool:
     return ok
 
 
+def _check_readme() -> bool:
+    metadata = json.loads((ARTIFACTS / "run_metadata.json").read_text(encoding="utf-8"))
+    pair = metadata["primary_pair"]
+    summary = pd.read_csv(ARTIFACTS / "strategy_summary.csv")
+    net = summary[summary["pair"].eq(pair) & summary["basis"].eq("net")].set_index("model")
+    permutation = pd.read_csv(ARTIFACTS / "permutation_summary.csv").set_index("model")
+    signals = pd.read_csv(ARTIFACTS / "signal_summary.csv")
+    signals = signals[signals["pair"].eq(pair)].set_index("model")
+    screen = pd.read_csv(ARTIFACTS / "cointegration_results.csv").set_index("pair")
+    expected = [f"(p = {screen.loc[pair, 'coint_p_value']:.4f})"]
+    for model, label in (("static", "Static OLS"), ("kalman", "Kalman filter"), ("nn", "Neural network")):
+        row = net.loc[model]
+        expected.append(
+            f"| {label} | {row['total_return'] * 100:.2f}% | {row['sharpe']:.3f} "
+            f"| {row['deflated_sharpe_probability'] * 100:.1f}% "
+            f"| {permutation.loc[model, 'one_sided_p_value']:.4f} | {signals.loc[model, 'trade_entries']} |"
+        )
+    text = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    missing = [row for row in expected if row not in text]
+    for row in missing:
+        print(f"  [FAIL] README.md does not contain: {row}")
+    if not missing:
+        print("  [ok] README.md results table matches the artifacts")
+    return not missing
+
+
 def check_document() -> bool:
     """ARCHITECTURE.md must re-render byte-for-byte from the current artifacts.
 
@@ -268,19 +309,20 @@ def check_document() -> bool:
     from stat_arb_kalman.config import ResearchConfig
     from stat_arb_kalman.report import render_architecture
 
-    committed = (ROOT / "ARCHITECTURE.md").read_bytes()
+    committed = (ROOT / "ARCHITECTURE.md").read_bytes().replace(b"\r\n", b"\n")
     with tempfile.TemporaryDirectory() as tmp:
         regenerated_path = Path(tmp) / "ARCHITECTURE.md"
         render_architecture(
-            ResearchConfig(),
+            ResearchConfig(artifact_dir=ARTIFACTS),
             ROOT / "docs" / "ARCHITECTURE.template.md",
             regenerated_path,
         )
-        regenerated = regenerated_path.read_bytes()
+        regenerated = regenerated_path.read_bytes().replace(b"\r\n", b"\n")
 
+    readme_ok = _check_readme()
     if committed == regenerated:
-        print(f"  [ok] ARCHITECTURE.md is byte-identical to a fresh render ({len(committed):,} bytes)")
-        return True
+        print(f"  [ok] ARCHITECTURE.md is identical to a fresh render ({len(committed):,} bytes)")
+        return readme_ok
 
     print(f"  [FAIL] ARCHITECTURE.md differs from a fresh render "
           f"(committed {len(committed):,} bytes, rendered {len(regenerated):,} bytes)")
@@ -295,6 +337,36 @@ def check_document() -> bool:
     return False
 
 
+def check_rerun() -> bool:
+    """Run the study again from the cached prices and compare every artifact."""
+    _hdr("CHECK: rerun the study from the cached prices")
+    import tempfile
+
+    from stat_arb_kalman.config import ResearchConfig
+    from stat_arb_kalman.pipeline import run_full_analysis
+
+    if not (ROOT / "data" / "raw" / "adjusted_close.csv").exists():
+        print("  [SKIP] data/raw/adjusted_close.csv is not in the repository.")
+        print("         Download it with: python -m stat_arb_kalman download")
+        SKIPPED.append("rerun")
+        return True
+
+    ok = True
+    with tempfile.TemporaryDirectory() as tmp:
+        run_full_analysis(ResearchConfig(data_dir=ROOT / "data" / "raw", artifact_dir=Path(tmp)))
+        for name in ("cointegration_results", "trial_returns", "strategy_summary", "fold_summary",
+                     "signal_summary", "permutation_summary", "permutation_null"):
+            fresh = pd.read_csv(Path(tmp) / f"{name}.csv")
+            stored = pd.read_csv(ARTIFACTS / f"{name}.csv")
+            try:
+                pd.testing.assert_frame_equal(fresh, stored, check_exact=False, rtol=1e-7, atol=1e-9)
+                print(f"  [ok] {name}.csv: {len(stored):,} rows come out the same")
+            except AssertionError as error:
+                print(f"  [FAIL] {name}.csv: {str(error).splitlines()[0]}")
+                ok = False
+    return ok
+
+
 def update_manifest() -> int:
     payload = {
         "_comment": (
@@ -303,7 +375,7 @@ def update_manifest() -> int:
         ),
         "sha256": {},
     }
-    for rel in HASHED:
+    for rel in HASHED + LOCAL_ONLY:
         path = ROOT / rel
         if not path.exists():
             print(f"  [MISSING] {rel} - skipped")
@@ -320,6 +392,7 @@ CHECKS = {
     "recompute": check_recompute,
     "permutation": check_permutation,
     "document": check_document,
+    "rerun": check_rerun,
 }
 
 
@@ -339,13 +412,13 @@ def main() -> int:
 
     _hdr("SUMMARY")
     for name, passed in results.items():
-        print(f"  {name:<12} {'PASS' if passed else 'FAIL'}")
+        print(f"  {name:<12} {'SKIP' if name in SKIPPED else 'PASS' if passed else 'FAIL'}")
     failed = [name for name, passed in results.items() if not passed]
     print()
     if failed:
         print(f"FAILURES PRESENT: {', '.join(failed)}")
         return 1
-    print("ALL CHECKS PASS")
+    print(f"ALL CHECKS PASS EXCEPT SKIPPED: {', '.join(SKIPPED)}" if SKIPPED else "ALL CHECKS PASS")
     return 0
 
 

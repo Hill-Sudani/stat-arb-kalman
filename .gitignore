@@ -15,6 +15,5 @@ data/raw/.yfinance-cache/
 # row-level outputs locally rather than committing several megabytes per run.
 artifacts/all_trial_daily.csv
 artifacts/primary_daily.csv
-artifacts/permutation_null.csv
 artifacts/*_stage_daily.csv
 artifacts/*.log

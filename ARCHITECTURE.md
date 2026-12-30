@@ -663,6 +663,32 @@ By aggregate out-of-sample **net Sharpe**, **static** ranked first at 0.184. The
 
 Costs hurt **nn** most in cumulative-return points (3.37%), which is a warning that turnover can erase an apparently useful signal. A model is treated as statistically credible only when DSR and the empirical timing test agree; otherwise the correct conclusion is that this sample does not establish a robust edge.
 
+**The comparison between models rests on very few trades.**
+
+| Model  | Trades entered, 2020–2025 | Days in a position | Std of z-score (1 = as assumed) |
+| ------ | ------------------------- | ------------------ | ------------------------------- |
+| static | 8                         | 665                | 2.05                            |
+| kalman | 1                         | 22                 | 0.62                            |
+| nn     | 33                        | 1319               | 11.77                           |
+
+The Kalman strategy entered one trade in six years, so its Sharpe ratio says nothing
+about whether an adaptive hedge ratio is better or worse. What the study shows is that
+this Kalman setup hardly ever trades.
+
+The likely reason is the choice of \(R\). It is set to the variance of the OLS residual
+*level* in training. That residual drifts slowly (lag-1 autocorrelation 0.94–0.99 in
+the six training windows), so its variance is 9 to 65 times the variance of its daily
+change. The filter then expects surprises much larger than the ones it gets, and
+z-scores rarely reach 2. Estimating \(R\) by likelihood together with \(Q\) would be the
+natural repair. It was not done here, because changing the rule after seeing the test
+years would make them part of the search; it needs new data.
+
+The other two z-scores are far too wide out of sample, so "2 standard deviations" does
+not mean the same thing for the three models.
+
+The three permutation p-values are not corrected for testing three models. With a
+Bonferroni correction the static p-value is three times larger and still below 0.05.
+
 No underperforming complex model is rescued with post-hoc threshold changes.
 No losing period is deleted. The correct scientific outcome can be “the
 relationship is real but the trade is not profitable after costs,” “adaptation
@@ -750,6 +776,8 @@ Important artifacts:
 | `artifacts/fold_summary.csv` | Gross/net metrics for each non-overlapping test year |
 | `artifacts/permutation_summary.csv` | Actual/null Sharpe comparison and p-values |
 | `artifacts/permutation_null.csv` | All simulated null Sharpes |
+| `artifacts/trial_returns.csv` | Signals, returns and costs of all 15 trials, without prices |
+| `artifacts/signal_summary.csv` | Trades entered and z-score scale per trial |
 | `artifacts/run_metadata.json` | Fixed configuration and selected pair |
 
 Yahoo can revise adjusted histories after corporate actions. A result outside
@@ -1023,8 +1051,8 @@ holdout, and explicit risk/kill rules.
 
 ### 25. If the simplest approach wins, is the project a failure?
 
-No. The research hypothesis has been tested and falsified for this sample:
-extra adaptivity or nonlinearity did not compensate for estimation error and
-friction. Honest negative evidence demonstrates experimental maturity. A
+No, but the result must be stated narrowly. The neural network traded often and lost
+money before and after costs. The Kalman strategy entered only one trade, so this
+sample does not say whether adaptivity helps. Honest negative evidence demonstrates experimental maturity. A
 complex model should earn its complexity out of sample; it should not be
 declared superior because it is more advanced.

@@ -1,15 +1,17 @@
 {
   "_comment": "SHA-256 of every artifact whose bytes back a reported number. Regenerate with: .venv\\Scripts\\python.exe scripts\\verify.py --update-manifest",
   "sha256": {
-    "artifacts/all_trial_daily.csv": "7faa01a5444e3b7294ad92eea844d69147c40f6e1d9f8f9ae969422b86c1a566",
-    "artifacts/cointegration_results.csv": "fe0b6acbf7bb5f7c10a4e4ec3514f2b6b9363d73c421a5f0878f509810a551e4",
-    "artifacts/fold_summary.csv": "3ffe6df16dc63f57cff789ca9f0de852eb90936b9dc46f613e20074d55563ca5",
-    "artifacts/permutation_null.csv": "6b90e84ecce5ded30a41a58d746b641642cb99a297c454f5fc84f4b8dd7f299f",
-    "artifacts/permutation_summary.csv": "e3412ab7186c6419b597e99579b6346df167f0cd019ae9ea8e17650a1baf4517",
-    "artifacts/primary_daily.csv": "438ead3c96f54aeff93ac5f727e15127389735b9ba7b335743f16ea1cf05c7e1",
-    "artifacts/run_metadata.json": "be3ea299972564233297fd96b24f60d1e3865027555295a77462ca4235435c9c",
-    "artifacts/strategy_summary.csv": "58a808c1f8998b5e93af3a060d751e962522fc11a2571a512363916c5d82d339",
-    "data/raw/adjusted_close.csv": "f1ef41256cadc23ea24036eba30fff7193be782046bdcb98029394980fba98f7",
-    "docs/ARCHITECTURE.template.md": "f745af31363dd572ab2bb563ae7c64a1d31e9f6362c9250631a26a11d8f99c7e"
+    "artifacts/cointegration_results.csv": "ac4ee03321359c86e4c09e951ef51b6e76c2c76d72ce7e953b333a6b757d2eb7",
+    "artifacts/fold_summary.csv": "f6ba3a3803269c74bda5e095480cba65099a1c635102a55f36e759c1da8a9b75",
+    "artifacts/permutation_null.csv": "07386ca9604602898c39e925b160d1666ac45bf636f5bfe5c7d99bb6391a5bad",
+    "artifacts/permutation_summary.csv": "8fc7ad9abc3fbcfa5a82bb7c6b14ac6c8b7fb105bab1da672317f46e449bc678",
+    "artifacts/run_metadata.json": "414dbfef07430fa20f380e89a09e6b458f3861d67347b4a67d7f9483936c24a9",
+    "artifacts/signal_summary.csv": "930c1b00a323029e0a004b677dfd05f6f6ebdb3ae712257d4359a9765f73014b",
+    "artifacts/strategy_summary.csv": "1c91cf1d435dafd6a2875c7f6afef1825a22f737682a7e85877c7efe9c0209fe",
+    "artifacts/trial_returns.csv": "243eb48ac2025fc93399ac57add6266af185853eb52a3dada41efeb22002f4eb",
+    "docs/ARCHITECTURE.template.md": "355591d51aec8bc788f4a4804cd0d7c406506cdc59fb825e4ddee88a1fd61720",
+    "artifacts/all_trial_daily.csv": "21accfd621956aa92d04acab835974b8a52290a6bd909395273cd487bfe6fe9c",
+    "artifacts/primary_daily.csv": "ec56e96bb07f3eb9f20937f90eb58fd215f21f67962d7852d0ee9aab26f66414",
+    "data/raw/adjusted_close.csv": "f3285830a196289d1a5d201fe92a8b7e5d13f784df5ba5eb2685466e4c3be24b"
   }
 }

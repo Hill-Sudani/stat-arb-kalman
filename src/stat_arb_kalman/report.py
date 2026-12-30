@@ -138,6 +138,23 @@ def _period_table(fold_summary: pd.DataFrame, primary_pair: str) -> str:
     return _markdown_table(table.sort_values(["Test year", "Model"]))
 
 
+def _signal_table(signals: pd.DataFrame, primary_pair: str) -> str:
+    table = signals.loc[signals["pair"].eq(primary_pair)].set_index("model")
+    return _markdown_table(
+        pd.DataFrame(
+            [
+                {
+                    "Model": model,
+                    "Trades entered, 2020–2025": str(int(table.loc[model, "trade_entries"])),
+                    "Days in a position": str(int(table.loc[model, "days_in_position"])),
+                    "Std of z-score (1 = as assumed)": _number(table.loc[model, "z_score_std"], 2),
+                }
+                for model in ("static", "kalman", "nn")
+            ]
+        )
+    )
+
+
 def _honest_analysis(
     summary: pd.DataFrame,
     permutation: pd.DataFrame,
@@ -247,11 +264,13 @@ def render_architecture(
     summary = artifacts["summary"]
     fold_summary = artifacts["fold_summary"]
     permutation = artifacts["permutation_summary"]
+    signals = artifacts["signals"]
     metadata = artifacts["metadata"]
     assert isinstance(cointegration, pd.DataFrame)
     assert isinstance(summary, pd.DataFrame)
     assert isinstance(fold_summary, pd.DataFrame)
     assert isinstance(permutation, pd.DataFrame)
+    assert isinstance(signals, pd.DataFrame)
     assert isinstance(metadata, dict)
     primary_pair = str(metadata["primary_pair"])
 
@@ -263,6 +282,7 @@ def render_architecture(
         "{{COINTEGRATION_TABLE}}": _cointegration_table(cointegration),
         "{{OVERALL_TABLE}}": _overall_table(summary, permutation, primary_pair),
         "{{PERIOD_TABLE}}": _period_table(fold_summary, primary_pair),
+        "{{SIGNAL_TABLE}}": _signal_table(signals, primary_pair),
         "{{HONEST_ANALYSIS}}": _honest_analysis(summary, permutation, primary_pair),
         "{{EXPECTED_RANGES}}": _expected_ranges(
             cointegration,

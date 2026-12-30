@@ -15,8 +15,15 @@ from .backtest import MODELS, run_models, run_walk_forward
 from .cointegration import screen_cointegration, select_primary_pair
 from .config import DEFAULT_PAIRS, ResearchConfig
 from .data import download_prices, load_prices
-from .metrics import summarize_folds, summarize_trials
+from .metrics import summarize_folds, summarize_signals, summarize_trials
 from .robustness import add_deflated_sharpe, permutation_test
+
+# Strategy output without any price column: enough to recompute every reported
+# metric, small enough to commit, and free of the downloaded Yahoo prices.
+TRIAL_RETURN_COLUMNS = [
+    "pair", "model", "fold", "z_score", "desired_position",
+    "gross_return", "turnover", "trading_cost", "net_return",
+]
 
 
 def _ensure_artifact_dirs(config: ResearchConfig) -> None:
@@ -107,6 +114,10 @@ def run_full_analysis(
     cointegration.to_csv(config.artifact_dir / "cointegration_results.csv", index=False)
     all_daily.to_csv(config.artifact_dir / "all_trial_daily.csv", index=True)
     primary_daily.to_csv(config.artifact_dir / "primary_daily.csv", index=True)
+    all_daily[TRIAL_RETURN_COLUMNS].to_csv(
+        config.artifact_dir / "trial_returns.csv", index=True, float_format="%.12g"
+    )
+    summarize_signals(all_daily).to_csv(config.artifact_dir / "signal_summary.csv", index=False)
     summary.to_csv(config.artifact_dir / "strategy_summary.csv", index=False)
     fold_summary.to_csv(config.artifact_dir / "fold_summary.csv", index=False)
     permutation_summary.to_csv(
@@ -148,11 +159,10 @@ def load_analysis_artifacts(config: ResearchConfig) -> dict[str, object]:
 
     required = {
         "cointegration": "cointegration_results.csv",
-        "daily": "primary_daily.csv",
         "summary": "strategy_summary.csv",
         "fold_summary": "fold_summary.csv",
         "permutation_summary": "permutation_summary.csv",
-        "permutation_null": "permutation_null.csv",
+        "signals": "signal_summary.csv",
     }
     loaded: dict[str, object] = {}
     for key, filename in required.items():

@@ -85,6 +85,29 @@ def summarize_trials(daily: pd.DataFrame, annualization: int = 252) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
+def summarize_signals(daily: pd.DataFrame) -> pd.DataFrame:
+    """How often each trial traded, and how its z-score was scaled out of sample.
+
+    A z-score with a standard deviation far from one is not on the scale its
+    entry threshold assumes, so the threshold means something else per model.
+    """
+
+    rows: list[dict[str, object]] = []
+    for (pair, model), group in daily.groupby(["pair", "model"], sort=True):
+        previous = group.groupby("fold")["desired_position"].shift(1).fillna(0)
+        rows.append(
+            {
+                "pair": pair,
+                "model": model,
+                "trade_entries": int(((group["desired_position"] != 0) & (previous == 0)).sum()),
+                "days_in_position": int((group["desired_position"] != 0).sum()),
+                "z_score_std": float(group["z_score"].std(ddof=1)),
+                "days_beyond_entry": int((group["z_score"].abs() >= 2.0).sum()),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def summarize_folds(daily: pd.DataFrame, annualization: int = 252) -> pd.DataFrame:
     """Expose regime variation rather than hiding it inside an aggregate Sharpe."""
 
